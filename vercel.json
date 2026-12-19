@@ -1,7 +1,8 @@
 {
-  "buildCommand": null,
+  "buildCommand": "echo 'API-only deploy: the extension is built locally'",
   "outputDirectory": null,
   "framework": null,
+  "ignoreCommand": "git diff --quiet HEAD^ HEAD -- . ':(exclude)agents'",
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/:path*" }
   ],
