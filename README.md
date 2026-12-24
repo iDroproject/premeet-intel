@@ -194,7 +194,7 @@ Set the new server env vars (see `.env.example`):
 | Hiring Signals | 0.5 |
 | Social Pulse | 0.5 |
 
-**Free plan:** 10 credits/month | **Pro plan:** Unlimited
+**Free plan:** 10 credits/month | **Pro plan:** 100 credits/month
 
 ## License
 

@@ -27,7 +27,7 @@ function jsonResponse(body: unknown, cors: Record<string, string>, status = 200)
   });
 }
 
-export default async function handler(req: Request): Promise<Response> {
+async function handler(req: Request): Promise<Response> {
   const cors = corsHeadersFor(req);
 
   if (req.method === 'OPTIONS') return corsResponse(req);
@@ -67,7 +67,9 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: 'Invalid companyDomain' }, cors, 400);
   }
 
-  // Step 3: Check credits
+  // Step 3: Check credits. Roll the month over BEFORE reading the counters, so last
+  // month's usage can't block the first request of a new month.
+  await rolloverIfNeeded(userId);
   const userRows = await sql`
     SELECT credits_used, credits_limit, credits_reset_month, subscription_tier
     FROM users WHERE id = ${userId} LIMIT 1
@@ -78,7 +80,6 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   const user = userRows[0];
-  await rolloverIfNeeded(userId);
   if (user.credits_used >= user.credits_limit) {
     return jsonResponse({
       error: 'Credit limit reached',
@@ -135,3 +136,8 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse({ error: 'Internal server error' }, cors, 500);
   }
 }
+
+// On the Node.js runtime a bare default-exported function is called with the
+// legacy (req, res) pair, not a web Request. Exporting an object with `fetch`
+// is what opts in to the web-standard signature this handler is written for.
+export default { fetch: handler };

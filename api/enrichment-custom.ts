@@ -68,7 +68,7 @@ function jsonResponse(body: unknown, cors: Record<string, string>, status = 200)
   return new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 }
 
-export default async function handler(req: Request): Promise<Response> {
+async function handler(req: Request): Promise<Response> {
   const cors = corsHeadersFor(req);
   if (req.method === 'OPTIONS') return corsResponse(req);
   if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, cors, 405);
@@ -84,12 +84,13 @@ export default async function handler(req: Request): Promise<Response> {
   if (!body.prompt || typeof body.prompt !== 'string') return jsonResponse({ error: 'Missing: prompt' }, cors, 400);
   if (body.prompt.length > MAX_PROMPT_LENGTH) return jsonResponse({ error: `Prompt exceeds ${MAX_PROMPT_LENGTH} chars` }, cors, 400);
 
-  // Pro check + credits
+  // Pro check + credits. Roll the month over BEFORE reading the counters, so last
+  // month's usage can't block the first request of a new month.
+  await rolloverIfNeeded(userId);
   const userRows = await sql`SELECT credits_used, credits_limit, credits_reset_month, subscription_tier FROM users WHERE id = ${userId} LIMIT 1`;
   if (userRows.length === 0) return jsonResponse({ error: 'User not found' }, cors, 404);
   const user = userRows[0];
   if (user.subscription_tier === 'free') return jsonResponse({ error: 'Pro subscription required' }, cors, 403);
-  await rolloverIfNeeded(userId);
   if (user.credits_used >= user.credits_limit) {
     return jsonResponse({ error: 'Credit limit reached', creditsUsed: user.credits_used, creditsRequired: CREDITS_PER_SEARCH }, cors, 402);
   }
@@ -283,3 +284,8 @@ export default async function handler(req: Request): Promise<Response> {
     latencyMs: chainResult.latencyMs,
   }, cors);
 }
+
+// On the Node.js runtime a bare default-exported function is called with the
+// legacy (req, res) pair, not a web Request. Exporting an object with `fetch`
+// is what opts in to the web-standard signature this handler is written for.
+export default { fetch: handler };

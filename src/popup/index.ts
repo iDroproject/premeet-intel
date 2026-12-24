@@ -273,7 +273,7 @@ async function refreshCredits(): Promise<void> {
   Els.credits.classList.toggle('pm-credits--low', remaining <= 1 || isExhausted);
   Els.credits.classList.toggle('pm-credits--expandable', isExhausted);
   if (isExhausted) {
-    Els.credits.title = 'Upgrade to Pro for unlimited briefs';
+    Els.credits.title = 'Upgrade to Pro for 100 credits a month';
     Els.credits.onclick = () => window.open('https://premeet.co/pricing', '_blank');
   } else {
     Els.credits.title = '';
