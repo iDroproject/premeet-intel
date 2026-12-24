@@ -52,7 +52,10 @@ const RULES: Array<{
   // Deep Lookup: trigger (billable) → request status/result (free)
   { method: 'POST', test: /^\/datasets\/deep_lookup\/v1\/trigger_enrichment$/, billable: true, label: 'deep-lookup-trigger' },
   { method: 'GET', test: /^\/datasets\/deep_lookup\/v1\/request\/[a-zA-Z0-9_-]+(\/status)?$/, billable: false, label: 'deep-lookup-status' },
-  // SERP via unblocker: send (billable) → poll result (free)
+  // SERP, synchronous: one billable call that returns the parsed results inline.
+  // The proxy rebuilds the body, so only `url` is taken from the client.
+  { method: 'POST', test: /^\/request$/, billable: true, label: 'serp-request' },
+  // SERP via unblocker (extension builds before v2.6.0): send (billable) → poll result (free)
   { method: 'POST', test: /^\/unblocker\/req$/, billable: true, label: 'serp-send' },
   { method: 'GET', test: /^\/unblocker\/get_result$/, billable: false, label: 'serp-result' },
 ];
@@ -113,9 +116,9 @@ export function classifyProxyRequest(
     }
   }
 
-  // SSRF guard: the unblocker must only fetch Google search URLs, and only on
+  // SSRF guard: SERP calls must only fetch Google search URLs, and only on
   // the serp zone. Otherwise the account becomes an open web proxy.
-  if (rule.label === 'serp-send') {
+  if (rule.label === 'serp-request' || rule.label === 'serp-send') {
     if (params.get('zone') !== ALLOWED_SERP_ZONE && params.has('zone')) {
       return { ok: false, billable: false, label: 'zone', error: 'Unsupported zone' };
     }
@@ -138,4 +141,12 @@ export function classifyProxyRequest(
   }
 
   return { ok: true, billable: rule.billable, label: rule.label };
+}
+
+/**
+ * Body for the synchronous SERP call. Built here rather than forwarded, so a client
+ * cannot pick another zone or output format on the owner's account.
+ */
+export function buildSerpRequestBody(url: string): Record<string, string> {
+  return { zone: ALLOWED_SERP_ZONE, url, format: 'json', data_format: 'parsed_light' };
 }

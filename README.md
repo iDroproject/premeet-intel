@@ -176,7 +176,7 @@ does; only the nightly cron invokes it.
 
 Set the new server env vars (see `.env.example`):
 - `GOOGLE_OAUTH_CLIENT_ID` — server-side copy for OAuth audience validation.
-- `BRIGHTDATA_SERP_CUSTOMER_ID` — injected into SERP calls server-side.
+- `BRIGHTDATA_SERP_CUSTOMER_ID` — optional; only used for extension builds older than v2.6.0.
 - `PREMEET_EXTENSION_IDS` — comma-separated published extension id(s) to pin CORS.
 - `CRON_SECRET` — bearer secret required by the daily cleanup cron.
 - Do **not** set `PREMEET_DEV_AUTH` in production (the dev-auth endpoint hard-fails

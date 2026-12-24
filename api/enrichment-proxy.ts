@@ -19,7 +19,7 @@ export const config = { runtime: 'edge' };
 import { corsHeadersFor, corsResponse } from './_shared/cors';
 import { requireAuth } from './_shared/auth-middleware';
 import { sql } from './_shared/db';
-import { classifyProxyRequest } from './_shared/brightdata-allowlist';
+import { buildSerpRequestBody, classifyProxyRequest } from './_shared/brightdata-allowlist';
 import { recordAndCheckOp } from './_shared/rate-limit';
 
 const BRIGHTDATA_BASE = 'https://api.brightdata.com';
@@ -113,7 +113,11 @@ export default async function handler(req: Request): Promise<Response> {
     },
   };
   if (method === 'POST' && proxyReq.body !== undefined) {
-    fetchInit.body = JSON.stringify(proxyReq.body);
+    fetchInit.body = JSON.stringify(
+      decision.label === 'serp-request'
+        ? buildSerpRequestBody((proxyReq.body as { url: string }).url)
+        : proxyReq.body,
+    );
   }
 
   let upstream: Response;
