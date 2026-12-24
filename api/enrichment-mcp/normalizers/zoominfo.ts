@@ -1,7 +1,7 @@
 // PreMeet — ZoomInfo MCP Response Normalizer
 // Maps BrightData web_data_zoominfo_company_profile response → CompanyIntel fields
 
-import type { CompanyIntel } from '../types';
+import type { CompanyIntel } from '../types.js';
 
 export function normalizeZoominfo(raw: Record<string, unknown>): Partial<CompanyIntel> {
   // Extract tech stack

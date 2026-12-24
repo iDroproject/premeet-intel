@@ -10,13 +10,13 @@
 
 export const config = { runtime: 'edge' };
 
-import { corsHeadersFor, corsResponse } from './_shared/cors';
-import { requireAuth } from './_shared/auth-middleware';
-import { sql } from './_shared/db';
-import { executeFallbackChain, type FallbackLayer, type EnrichmentLevel } from './_shared/fallback-chain';
-import { serpDiscoverCompany } from './_shared/serp-api';
-import { reserveCredits, rolloverIfNeeded } from './_shared/credits';
-import { searchDataset, SEARCH_DATASETS } from './_shared/search-dataset';
+import { corsHeadersFor, corsResponse } from './_shared/cors.js';
+import { requireAuth } from './_shared/auth-middleware.js';
+import { sql } from './_shared/db.js';
+import { executeFallbackChain, type FallbackLayer, type EnrichmentLevel } from './_shared/fallback-chain.js';
+import { serpDiscoverCompany } from './_shared/serp-api.js';
+import { reserveCredits, rolloverIfNeeded } from './_shared/credits.js';
+import { searchDataset, SEARCH_DATASETS } from './_shared/search-dataset.js';
 
 const CACHE_TTL_DAYS = 30;
 

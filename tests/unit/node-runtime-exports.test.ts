@@ -24,3 +24,16 @@ describe('Node.js runtime endpoints', () => {
     expect(res.status).toBe(204);
   });
 });
+
+// Vercel compiles these endpoints file by file to ES modules, and Node resolves
+// './_shared/cors' only with its extension. Without it the function crashes on
+// load. Neither tsc nor vitest notices.
+describe('relative imports in api/', () => {
+  const files = readdirSync(API_DIR, { recursive: true, encoding: 'utf-8' }).filter((f) => f.endsWith('.ts'));
+
+  it.each(files)('%s uses .js extensions', (file) => {
+    const source = readFileSync(join(API_DIR, file), 'utf-8');
+    const specifiers = [...source.matchAll(/(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)].map((m) => m[1]);
+    expect(specifiers.filter((s) => !s.endsWith('.js'))).toEqual([]);
+  });
+});

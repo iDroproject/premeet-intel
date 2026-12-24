@@ -7,8 +7,8 @@
 export const config = { runtime: 'edge' };
 
 // CORS not needed — Stripe webhooks are server-to-server, not browser requests
-import { sql } from './_shared/db';
-import { stripe, priceIdToTier, creditsLimitForTier } from './_shared/stripe';
+import { sql } from './_shared/db.js';
+import { stripe, priceIdToTier, creditsLimitForTier } from './_shared/stripe.js';
 
 const WEBHOOK_SECRET = process.env.STRIPE_WEBHOOK_SECRET!;
 

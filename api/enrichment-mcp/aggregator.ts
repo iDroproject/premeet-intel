@@ -2,11 +2,11 @@
 // Orchestrates parallel Crunchbase + ZoomInfo MCP calls via BrightData SSE endpoint
 // and merges normalized results into a single CompanyIntel object.
 
-import { sql } from '../_shared/db';
-import { fetchWithRetry } from '../_shared/fetch-retry';
-import { normalizeCrunchbase } from './normalizers/crunchbase';
-import { normalizeZoominfo } from './normalizers/zoominfo';
-import type { CompanyIntel, McpToolResult } from './types';
+import { sql } from '../_shared/db.js';
+import { fetchWithRetry } from '../_shared/fetch-retry.js';
+import { normalizeCrunchbase } from './normalizers/crunchbase.js';
+import { normalizeZoominfo } from './normalizers/zoominfo.js';
+import type { CompanyIntel, McpToolResult } from './types.js';
 
 const MCP_BASE_URL = 'https://mcp.brightdata.com';
 const CRUNCHBASE_TOOL = 'web_data_crunchbase_company';

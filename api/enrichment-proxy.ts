@@ -16,11 +16,11 @@
 
 export const config = { runtime: 'edge' };
 
-import { corsHeadersFor, corsResponse } from './_shared/cors';
-import { requireAuth } from './_shared/auth-middleware';
-import { sql } from './_shared/db';
-import { buildSerpRequestBody, classifyProxyRequest } from './_shared/brightdata-allowlist';
-import { recordAndCheckOp } from './_shared/rate-limit';
+import { corsHeadersFor, corsResponse } from './_shared/cors.js';
+import { requireAuth } from './_shared/auth-middleware.js';
+import { sql } from './_shared/db.js';
+import { buildSerpRequestBody, classifyProxyRequest } from './_shared/brightdata-allowlist.js';
+import { recordAndCheckOp } from './_shared/rate-limit.js';
 
 const BRIGHTDATA_BASE = 'https://api.brightdata.com';
 

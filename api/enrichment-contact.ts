@@ -15,12 +15,12 @@
 // platform timeout would kill the function before the refund runs.
 export const config = { runtime: 'nodejs', maxDuration: 60 };
 
-import { corsHeadersFor, corsResponse } from './_shared/cors';
-import { requireAuth } from './_shared/auth-middleware';
-import { sql } from './_shared/db';
-import { deepLookup, CONTACT_LOOKUP_SPEC } from './_shared/deep-lookup';
-import { reserveCredits, refundCredits, rolloverIfNeeded } from './_shared/credits';
-import { searchDataset, SEARCH_DATASETS } from './_shared/search-dataset';
+import { corsHeadersFor, corsResponse } from './_shared/cors.js';
+import { requireAuth } from './_shared/auth-middleware.js';
+import { sql } from './_shared/db.js';
+import { deepLookup, CONTACT_LOOKUP_SPEC } from './_shared/deep-lookup.js';
+import { reserveCredits, refundCredits, rolloverIfNeeded } from './_shared/credits.js';
+import { searchDataset, SEARCH_DATASETS } from './_shared/search-dataset.js';
 
 const CACHE_TTL_DAYS = 14;
 const CREDITS_PER_CONTACT = 2;

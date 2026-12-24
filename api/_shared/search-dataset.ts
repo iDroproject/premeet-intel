@@ -10,7 +10,7 @@
 //
 // Docs: https://docs.brightdata.com/api-reference/marketplace-dataset-api/search-dataset
 
-import type { FilterSpec } from './dataset-filter';
+import type { FilterSpec } from './dataset-filter.js';
 
 const SEARCH_URL = 'https://api.brightdata.com/datasets/search';
 

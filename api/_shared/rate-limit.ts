@@ -9,7 +9,7 @@
 // Counts are stored in api_rate_limits (see neon/schema/004_*). The increment is
 // a single atomic statement so concurrent requests cannot race past the cap.
 
-import { sql } from './db';
+import { sql } from './db.js';
 
 /** Daily cap on billable BrightData trigger operations, by tier. */
 export const DAILY_OP_CAP: Record<string, number> = {

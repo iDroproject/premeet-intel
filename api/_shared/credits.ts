@@ -9,7 +9,7 @@
 // Stripe webhook, so `used + n <= credits_limit` is effectively unlimited for it
 // while still bounding free (10) and pro (100) users.
 
-import { sql } from './db';
+import { sql } from './db.js';
 
 function currentMonth(): string {
   return new Date().toISOString().slice(0, 7); // YYYY-MM

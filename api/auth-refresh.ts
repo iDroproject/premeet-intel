@@ -7,9 +7,9 @@
 
 export const config = { runtime: 'edge' };
 
-import { corsHeadersFor, corsResponse } from './_shared/cors';
-import { sql } from './_shared/db';
-import { verifyToken, createAccessToken, hashToken } from './_shared/jwt';
+import { corsHeadersFor, corsResponse } from './_shared/cors.js';
+import { sql } from './_shared/db.js';
+import { verifyToken, createAccessToken, hashToken } from './_shared/jwt.js';
 
 export default async function handler(req: Request): Promise<Response> {
   const cors = corsHeadersFor(req);
