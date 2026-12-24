@@ -6,22 +6,20 @@
 //   live  2 SERP requests + at most 3 Search records
 //   full  also one Dataset Filter record and one Deep Lookup (slower, dearer)
 //
-// Reads BRIGHTDATA_API_KEY and BRIGHTDATA_SERP_CUSTOMER_ID from the environment
-// or .env. Prints which fields came back, never contact values.
+// Reads BRIGHTDATA_API_KEY from the environment or .env. Prints which fields came back, never contact values.
 
 import { describe, it, expect } from 'vitest';
 import { searchDataset, SEARCH_DATASETS } from '../../api/_shared/search-dataset';
 import { serpDiscoverCompany } from '../../api/_shared/serp-api';
 import { queryCompany } from '../../api/_shared/dataset-filter';
 import { deepLookup, CONTACT_LOOKUP_SPEC } from '../../api/_shared/deep-lookup';
-import { classifyProxyRequest } from '../../api/_shared/brightdata-allowlist';
+import { buildSerpRequestBody, classifyProxyRequest } from '../../api/_shared/brightdata-allowlist';
 
 const mode = process.env.BRIGHTDATA_SMOKE;
 const live = mode === 'live' || mode === 'full';
 const full = mode === 'full';
 
 const apiKey = process.env.BRIGHTDATA_API_KEY ?? '';
-const customerId = process.env.BRIGHTDATA_SERP_CUSTOMER_ID ?? '';
 const companyName = process.env.SMOKE_COMPANY_NAME ?? 'Bright Data';
 const companyId = process.env.SMOKE_COMPANY_ID ?? 'bright-data';
 const personUrl = process.env.SMOKE_LINKEDIN_URL ?? '';
@@ -51,40 +49,19 @@ describe.skipIf(!live)('BrightData live smoke', () => {
     expect(res.companyLinkedinId).toBeTruthy();
   });
 
-  it('SERP (async unblocker): the path the extension uses through the proxy', async () => {
-    expect(customerId, 'BRIGHTDATA_SERP_CUSTOMER_ID is not set').not.toBe('');
-    const headers = { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' };
-    const query = `customer=${encodeURIComponent(customerId)}&zone=serp`;
-    const body = {
-      url: `https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/company ${companyName}`)}&hl=en&gl=us&num=5`,
-    };
-    const sendPath = `/unblocker/req?${query}`;
-    expect(classifyProxyRequest('POST', sendPath, body)).toMatchObject({ ok: true });
-
-    const send = await fetch(`https://api.brightdata.com${sendPath}`, {
-      method: 'POST', headers, body: JSON.stringify(body),
-    });
-    const sendText = await send.text();
-    expect(send.ok, `send HTTP ${send.status}: ${sendText.slice(0, 200)}`).toBe(true);
-
-    // The extension cannot read x-response-id across origins, so the id must
-    // also be in the body.
-    const responseId = (JSON.parse(sendText) as { response_id?: string }).response_id;
-    expect(responseId, 'no response_id in the body').toBeTruthy();
+  it('SERP (extension): the request the proxy sends for attendee search', async () => {
+    const url = `https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/company ${companyName}`)}&hl=en&gl=us&num=5`;
+    expect(classifyProxyRequest('POST', '/request', { url })).toMatchObject({ ok: true });
 
     const start = performance.now();
-    let result: Response | null = null;
-    for (let i = 0; i < 15; i++) {
-      result = await fetch(
-        `https://api.brightdata.com/unblocker/get_result?${query}&response_id=${responseId}`,
-        { headers },
-      );
-      if (result.status !== 202) break;
-      await new Promise((r) => setTimeout(r, 2000));
-    }
-    const text = await result!.text();
-    console.log(`[smoke] serp-async: HTTP ${result!.status} after ${Math.round(performance.now() - start)}ms`);
-    expect(result!.status, text.slice(0, 200)).toBe(200);
+    const res = await fetch('https://api.brightdata.com/request', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildSerpRequestBody(url)),
+    });
+    const text = await res.text();
+    console.log(`[smoke] serp-extension: HTTP ${res.status} after ${Math.round(performance.now() - start)}ms`);
+    expect(res.status, text.slice(0, 200)).toBe(200);
     expect(text).toMatch(/linkedin\.com\/company\//i);
   });
 
