@@ -41,7 +41,7 @@ function watchTriggerMode(): void {
       // Clean up any injected buttons if switching to auto
       if (triggerMode === 'auto') {
         document.querySelectorAll('[data-pm-brief-all="true"]').forEach((el) => {
-          const popup = el.closest('[role="dialog"], [data-eventid], .OcVpRe, .V65ue');
+          const popup = el.closest(POPUP_SELECTOR);
           if (popup) removeButtons(popup);
         });
       }
@@ -256,6 +256,8 @@ function extractAttendees(popup: Element): AttendeeRaw[] {
   // Deduplicate by email (fallback: name)
   const seen = new Map<string, AttendeeRaw>();
   for (const a of all) {
+    // The popup's calendar row names the calendar's owner, who may not be a guest.
+    if (a.element?.closest('#xDetDlgCal')) continue;
     const key = (a.email || a.name).toLowerCase();
     if (key && !seen.has(key)) seen.set(key, a);
   }
@@ -288,10 +290,14 @@ function extractTitle(popup: Element): string {
 
 // ─── Popup Detection ──────────────────────────────────────────────────────────
 
+// [data-eventid] is deliberately not a marker: it is on every event block in the
+// grid, whose label names the calendar ("Calendar: ann@example.com"). Treating
+// those as popups looked up calendar owners as soon as Calendar opened.
+const POPUP_SELECTOR = '[role="dialog"], .OcVpRe, .V65ue';
+
 function isEventPopup(node: Node): boolean {
   if (!(node instanceof Element)) return false;
   if (node.getAttribute('role') === 'dialog') return true;
-  if (node.hasAttribute('data-eventid')) return true;
   if (node.matches('[jsname="r4nke"], [jsname="VdSJob"], .VdSJob, [data-view="event-detail"]')) return true;
   if (node.classList.contains('OcVpRe') || node.classList.contains('V65ue')) return true;
   return false;
@@ -420,7 +426,7 @@ function handleMutations(mutations: MutationRecord[]): void {
       if (!(node instanceof Element)) return;
       const el = node as Element;
       if (isEventPopup(el)) { candidates.add(el); return; }
-      el.querySelectorAll<Element>('[role="dialog"], [data-eventid], .OcVpRe, .V65ue').forEach((p: Element) => candidates.add(p));
+      el.querySelectorAll<Element>(POPUP_SELECTOR).forEach((p: Element) => candidates.add(p));
       const ancestor = findPopupAncestor(el);
       if (ancestor) candidates.add(ancestor);
     });
@@ -450,7 +456,7 @@ async function init(): Promise<void> {
   console.log(LOG, 'Observer started on', window.location.href);
 
   // Scan for any already-open popups on load
-  document.querySelectorAll<Element>('[role="dialog"], [data-eventid], .OcVpRe, .V65ue').forEach(processPopup);
+  document.querySelectorAll<Element>(POPUP_SELECTOR).forEach(processPopup);
 }
 
 // ─── Message Listener (from background) ──────────────────────────────────────
