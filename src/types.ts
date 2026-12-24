@@ -71,7 +71,7 @@ export type Plan = 'free' | 'pro';
 export interface Credits {
   plan: Plan;
   used: number;         // enrichments used this month
-  limit: number;        // monthly limit (10 free, unlimited pro)
+  limit: number;        // monthly limit (10 free, 100 pro)
   resetMonth: string;   // 'YYYY-MM' — resets at start of new month
 }
 
