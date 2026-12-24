@@ -1,7 +1,8 @@
 {
-  "buildCommand": null,
-  "outputDirectory": null,
+  "buildCommand": "echo 'API-only deploy: the extension is built locally'",
+  "outputDirectory": "public",
   "framework": null,
+  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . ':(exclude)agents' || exit 1",
   "crons": [
     { "path": "/api/cron-cleanup", "schedule": "0 4 * * *" }
   ],

@@ -2,9 +2,10 @@
 // POST /api/auth-dev
 //
 // Issues a valid JWT for testing without going through Google OAuth.
-// ONLY works when PREMEET_DEV_AUTH=1 env var is set — must NEVER be
-// enabled in production. Returns 404 otherwise (as if the route
-// doesn't exist).
+// NEVER reachable on production deployments (VERCEL_ENV=production). Elsewhere
+// it needs PREMEET_DEV_AUTH=1 and PREMEET_DEV_AUTH_SECRET in the environment,
+// with the same secret sent in the x-premeet-dev-secret header. Returns 404
+// otherwise (as if the route doesn't exist).
 //
 // Request body:
 //   { "email": string, "tier?": "free" | "pro" | "enterprise" }
