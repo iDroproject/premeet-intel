@@ -1,24 +1,11 @@
-// PreMeet – SERP API Client (Async Unblocker)
-// Uses the async unblocker pattern:
-//   1. POST /unblocker/req  → sends search request, returns x-response-id
-//   2. GET  /unblocker/get_result → polls for parsed SERP results
+// PreMeet – SERP API Client
+// One synchronous call, POST /request, returns parsed Google results inline.
 // Extracts LinkedIn profile URLs from Google Search results.
 
 import { proxyFetch } from './brightdata-proxy';
 import type { CompanyInfo } from './types';
 
 const LOG_PREFIX = '[PreMeet][SERP]';
-
-const DEFAULT_CUSTOMER_ID = 'hl_cf5c4907';
-const ZONE = 'serp';
-
-const SERP_POLL_INTERVAL_MS = 2000;
-const SERP_MAX_POLL_ATTEMPTS = 15; // ~30s total
-const SERP_SEND_TIMEOUT_MS = 15_000;
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 function extractLinkedInUrl(data: unknown): string | null {
   // 1. Structured JSON with organic results.
@@ -62,82 +49,53 @@ function extractLinkedInUrl(data: unknown): string | null {
   return null;
 }
 
+/** Google blocked the search (BrightData reports it inside an HTTP 200). Not billed. */
+class SerpTargetError extends Error {}
+
 /**
- * Send a SERP request via the async unblocker and poll for results.
- * Returns the raw response data (object, array, or string).
+ * Run a Google search and return the parsed results. The proxy sets the zone and
+ * output format; the client only supplies the search URL.
  */
 async function _serpRequest(searchUrl: string): Promise<unknown> {
-  const sendPath = `/unblocker/req?customer=${DEFAULT_CUSTOMER_ID}&zone=${ZONE}`;
-
   console.log(LOG_PREFIX, 'Sending SERP request:', searchUrl.slice(0, 120));
 
-  // Step 1: Send request
-  const sendResponse = await proxyFetch(sendPath, 'POST', { url: searchUrl });
-
-  let responseId = sendResponse.headers.get('x-response-id');
-
-  if (!responseId) {
-    // Some API versions return the response_id in the body
-    try {
-      const body = await sendResponse.clone().json();
-      responseId = body?.response_id || body?.id;
-    } catch {
-      // ignore parse errors
-    }
+  const res = await proxyFetch('/request', 'POST', { url: searchUrl });
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => '');
+    throw new Error(`SERP returned HTTP ${res.status}: ${errBody.slice(0, 200)}`);
   }
 
-  if (!responseId) {
-    const errBody = await sendResponse.text().catch(() => '');
-    console.error(LOG_PREFIX, `SERP send HTTP ${sendResponse.status}, no x-response-id. Body:`, errBody.slice(0, 300));
-    throw new Error(`SERP send returned HTTP ${sendResponse.status} but no x-response-id header`);
+  // Envelope: { status_code, headers, body }, where body is a JSON string.
+  const envelope = await res.json() as { status_code?: number; headers?: Record<string, string>; body?: unknown };
+  if (typeof envelope.status_code === 'number' && envelope.status_code >= 400) {
+    const code = envelope.headers?.['x-brd-error-code'] ?? 'unknown';
+    throw new SerpTargetError(`SERP target returned HTTP ${envelope.status_code} (${code})`);
   }
-
-  console.log(LOG_PREFIX, 'SERP request sent, response_id:', responseId);
-
-  // Step 2: Poll for result
-  const resultPath = `/unblocker/get_result?customer=${DEFAULT_CUSTOMER_ID}&zone=${ZONE}&response_id=${responseId}`;
-
-  for (let attempt = 1; attempt <= SERP_MAX_POLL_ATTEMPTS; attempt++) {
-    console.log(LOG_PREFIX, `Polling SERP result (attempt ${attempt}/${SERP_MAX_POLL_ATTEMPTS})`);
-
-    try {
-      const res = await proxyFetch(resultPath, 'GET');
-
-      if (res.status === 200) {
-        const contentType = res.headers.get('content-type') || '';
-        let data: unknown;
-
-        if (contentType.includes('application/json')) {
-          data = await res.json();
-        } else {
-          data = await res.text();
-        }
-
-        // Empty or pending response — keep polling
-        if (!data || (typeof data === 'string' && data.trim().length === 0)) {
-          await sleep(SERP_POLL_INTERVAL_MS);
-          continue;
-        }
-
-        return data;
-      }
-
-      // 202 or other non-200 → still processing
-      if (res.status === 202) {
-        await sleep(SERP_POLL_INTERVAL_MS);
-        continue;
-      }
-
-      const errBody = await res.text().catch(() => '');
-      throw new Error(`SERP get_result returned HTTP ${res.status}: ${errBody.slice(0, 200)}`);
-    } catch (err) {
-      if (attempt === SERP_MAX_POLL_ATTEMPTS) throw err;
-      console.warn(LOG_PREFIX, `SERP poll attempt ${attempt} failed:`, (err as Error).message);
-      await sleep(SERP_POLL_INTERVAL_MS);
-    }
+  const body = envelope.body ?? envelope;
+  if (typeof body !== 'string') return body;
+  try {
+    return JSON.parse(body);
+  } catch {
+    return body; // not JSON: the extractors can still scan the text
   }
+}
 
-  throw new Error(`SERP result not ready after ${SERP_MAX_POLL_ATTEMPTS} attempts`);
+function googleSearchUrl(query: string): string {
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}&hl=en&gl=us`;
+}
+
+/**
+ * Search, and if Google blocks it, try once more with the reworded query.
+ * BrightData rejects a repeat of the same query for 15 seconds.
+ */
+async function _serpSearch(query: string, reworded: string): Promise<unknown> {
+  try {
+    return await _serpRequest(googleSearchUrl(query));
+  } catch (err) {
+    if (!(err instanceof SerpTargetError)) throw err;
+    console.warn(LOG_PREFIX, `${err.message}, trying a reworded query`);
+    return _serpRequest(googleSearchUrl(reworded));
+  }
 }
 
 export async function serpFindLinkedInUrl(
@@ -145,14 +103,12 @@ export async function serpFindLinkedInUrl(
 ): Promise<string | null> {
   if (!query || !query.trim()) return null;
 
-  // Build a Google search URL scoped to LinkedIn profiles
-  const searchUrl = `https://www.google.com/search?q=${encodeURIComponent('site:linkedin.com/in ' + query)}&hl=en&gl=us&num=5`;
-
   console.log(LOG_PREFIX, 'SERP LinkedIn search:', query);
   const start = Date.now();
 
   try {
-    const data = await _serpRequest(searchUrl);
+    // Both forms are scoped to LinkedIn profiles.
+    const data = await _serpSearch(`site:linkedin.com/in ${query}`, `${query} site:linkedin.com/in`);
     const elapsed = Date.now() - start;
     const url = extractLinkedInUrl(data);
     console.log(LOG_PREFIX, `SERP LinkedIn search completed in ${elapsed}ms, found: ${url || 'none'}`);
@@ -170,12 +126,11 @@ export async function serpSearchCompanyInfo(
   if (!companyName || !companyName.trim()) return null;
 
   const query = `${companyName} company overview products services founded`;
-  const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}&hl=en&gl=us&num=10`;
 
   console.log(LOG_PREFIX, 'SERP company search:', companyName);
 
   try {
-    const data = await _serpRequest(searchUrl);
+    const data = await _serpSearch(query, `${companyName} company founded headquarters products`);
     return extractCompanyInfo(data, companyName);
   } catch (err) {
     console.warn(LOG_PREFIX, 'SERP company search failed:', (err as Error).message);

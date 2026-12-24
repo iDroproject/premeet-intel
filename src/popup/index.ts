@@ -74,6 +74,7 @@ const Els = {
   setConfidence:  $<HTMLInputElement>('pm-set-confidence'),
   setCompact:     $<HTMLInputElement>('pm-set-compact'),
   setAutoSearch:  $<HTMLInputElement>('pm-set-auto-search'),
+  setAutoCompany: $<HTMLInputElement>('pm-set-auto-company'),
   ctaBanner:      $('pm-cta-banner'),
   ctaSignin:      $('pm-cta-signin'),
   // Auth UI
@@ -272,7 +273,7 @@ async function refreshCredits(): Promise<void> {
   Els.credits.classList.toggle('pm-credits--low', remaining <= 1 || isExhausted);
   Els.credits.classList.toggle('pm-credits--expandable', isExhausted);
   if (isExhausted) {
-    Els.credits.title = 'Upgrade to Pro for unlimited briefs';
+    Els.credits.title = 'Upgrade to Pro for 100 credits a month';
     Els.credits.onclick = () => window.open('https://premeet.co/pricing', '_blank');
   } else {
     Els.credits.title = '';
@@ -750,6 +751,9 @@ function applySettingsToUI(s: Settings): void {
   if (Els.setAutoSearch) {
     (Els.setAutoSearch as HTMLInputElement).checked = s.autoSearchAttendees;
   }
+  if (Els.setAutoCompany) {
+    (Els.setAutoCompany as HTMLInputElement).checked = s.autoFetchCompanyIntel;
+  }
 }
 
 function wireSettingsEvents(): void {
@@ -787,6 +791,11 @@ function wireSettingsEvents(): void {
   // Auto-search attendees
   Els.setAutoSearch?.addEventListener('change', async () => {
     await saveSettings({ autoSearchAttendees: (Els.setAutoSearch as HTMLInputElement).checked });
+  });
+
+  // Auto-fetch company intel
+  Els.setAutoCompany?.addEventListener('change', async () => {
+    await saveSettings({ autoFetchCompanyIntel: (Els.setAutoCompany as HTMLInputElement).checked });
   });
 
 }
