@@ -10,7 +10,10 @@
 //
 // Returns: { phone, email, sources } or error
 
-export const config = { runtime: 'edge' };
+// Node.js runtime (not edge): credits are reserved before the lookup, and Search
+// (up to 12s) plus Deep Lookup (up to ~23s) can exceed the 25s edge limit. A
+// platform timeout would kill the function before the refund runs.
+export const config = { runtime: 'nodejs', maxDuration: 60 };
 
 import { corsHeadersFor, corsResponse } from './_shared/cors';
 import { requireAuth } from './_shared/auth-middleware';
@@ -73,7 +76,7 @@ function jsonResponse(body: unknown, cors: Record<string, string>, status = 200)
   });
 }
 
-export default async function handler(req: Request): Promise<Response> {
+async function handler(req: Request): Promise<Response> {
   const cors = corsHeadersFor(req);
 
   if (req.method === 'OPTIONS') return corsResponse(req);
@@ -245,3 +248,8 @@ export default async function handler(req: Request): Promise<Response> {
     creditsUsed: CREDITS_PER_CONTACT,
   }, cors);
 }
+
+// On the Node.js runtime a bare default-exported function is called with the
+// legacy (req, res) pair, not a web Request. Exporting an object with `fetch`
+// is what opts in to the web-standard signature this handler is written for.
+export default { fetch: handler };

@@ -65,26 +65,39 @@ export default async function handler(req: Request): Promise<Response> {
     });
   }
 
-  // Process event
-  switch (event.type) {
-    case 'checkout.session.completed':
-      await handleCheckoutCompleted(event.data.object);
-      break;
+  // Process event. The event was claimed above, so if processing fails the claim
+  // must be released: otherwise Stripe's retry would be skipped as a duplicate and
+  // a customer who paid would never be upgraded.
+  try {
+    switch (event.type) {
+      case 'checkout.session.completed':
+        await handleCheckoutCompleted(event.data.object);
+        break;
 
-    case 'customer.subscription.updated':
-      await handleSubscriptionUpdated(event.data.object);
-      break;
+      case 'customer.subscription.updated':
+        await handleSubscriptionUpdated(event.data.object);
+        break;
 
-    case 'customer.subscription.deleted':
-      await handleSubscriptionDeleted(event.data.object);
-      break;
+      case 'customer.subscription.deleted':
+        await handleSubscriptionDeleted(event.data.object);
+        break;
 
-    case 'invoice.payment_failed':
-      await handlePaymentFailed(event.data.object);
-      break;
+      case 'invoice.payment_failed':
+        await handlePaymentFailed(event.data.object);
+        break;
 
-    default:
-      console.log(`Unhandled event type: ${event.type}`);
+      default:
+        console.log(`Unhandled event type: ${event.type}`);
+    }
+  } catch (err) {
+    console.error(`Failed to process ${event.type} (${event.id}):`, (err as Error).message);
+    await sql`DELETE FROM billing_events WHERE stripe_event_id = ${event.id}`.catch((e) =>
+      console.error(`Could not release ${event.id} for retry:`, (e as Error).message),
+    );
+    return new Response(JSON.stringify({ error: 'Processing failed' }), {
+      status: 500,
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 
   return new Response(JSON.stringify({ received: true }), {
@@ -101,6 +114,21 @@ function extractUserId(event: any): string | null {
     ?? null;
 }
 
+/**
+ * Billing period of a subscription. Webhook payloads use the API version of the
+ * Stripe webhook endpoint, not the one pinned in _shared/stripe.ts, and since
+ * 2025-03-31 (basil) the period lives on the subscription item.
+ */
+function billingPeriod(subscription: any): { periodStart: string | null; periodEnd: string | null } {
+  const item = subscription.items?.data?.[0];
+  const iso = (seconds: unknown) =>
+    typeof seconds === 'number' ? new Date(seconds * 1000).toISOString() : null;
+  return {
+    periodStart: iso(subscription.current_period_start ?? item?.current_period_start),
+    periodEnd: iso(subscription.current_period_end ?? item?.current_period_end),
+  };
+}
+
 /** Handle checkout.session.completed — create/update subscription record */
 async function handleCheckoutCompleted(session: any) {
   const userId = session.metadata?.premeet_user_id;
@@ -115,8 +143,7 @@ async function handleCheckoutCompleted(session: any) {
   const tier = priceIdToTier(priceId);
 
   // Upsert subscription record
-  const periodStart = new Date((subscription as any).current_period_start * 1000).toISOString();
-  const periodEnd = new Date((subscription as any).current_period_end * 1000).toISOString();
+  const { periodStart, periodEnd } = billingPeriod(subscription);
 
   await sql`
     INSERT INTO subscriptions (user_id, stripe_customer_id, stripe_subscription_id, tier, status, current_period_start, current_period_end, cancel_at_period_end)
@@ -146,8 +173,7 @@ async function handleSubscriptionUpdated(subscription: any) {
 
   const priceId = subscription.items.data[0]?.price?.id ?? '';
   const tier = priceIdToTier(priceId);
-  const periodStart = new Date((subscription as any).current_period_start * 1000).toISOString();
-  const periodEnd = new Date((subscription as any).current_period_end * 1000).toISOString();
+  const { periodStart, periodEnd } = billingPeriod(subscription);
 
   await sql`
     UPDATE subscriptions SET
@@ -186,7 +212,8 @@ async function handleSubscriptionDeleted(subscription: any) {
 
 /** Handle invoice.payment_failed — mark subscription as past_due */
 async function handlePaymentFailed(invoice: any) {
-  const subscriptionId = invoice.subscription;
+  // `parent` is where API versions from 2025-03-31 (basil) keep the subscription id.
+  const subscriptionId = invoice.subscription ?? invoice.parent?.subscription_details?.subscription;
   if (!subscriptionId) return;
 
   await sql`
