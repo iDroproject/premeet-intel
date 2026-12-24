@@ -49,6 +49,9 @@ function extractLinkedInUrl(data: unknown): string | null {
   return null;
 }
 
+/** Google blocked the search (BrightData reports it inside an HTTP 200). Not billed. */
+class SerpTargetError extends Error {}
+
 /**
  * Run a Google search and return the parsed results. The proxy sets the zone and
  * output format; the client only supplies the search URL.
@@ -63,9 +66,10 @@ async function _serpRequest(searchUrl: string): Promise<unknown> {
   }
 
   // Envelope: { status_code, headers, body }, where body is a JSON string.
-  const envelope = await res.json() as { status_code?: number; body?: unknown };
+  const envelope = await res.json() as { status_code?: number; headers?: Record<string, string>; body?: unknown };
   if (typeof envelope.status_code === 'number' && envelope.status_code >= 400) {
-    throw new Error(`SERP target returned HTTP ${envelope.status_code}`);
+    const code = envelope.headers?.['x-brd-error-code'] ?? 'unknown';
+    throw new SerpTargetError(`SERP target returned HTTP ${envelope.status_code} (${code})`);
   }
   const body = envelope.body ?? envelope;
   if (typeof body !== 'string') return body;
@@ -76,19 +80,35 @@ async function _serpRequest(searchUrl: string): Promise<unknown> {
   }
 }
 
+function googleSearchUrl(query: string): string {
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}&hl=en&gl=us`;
+}
+
+/**
+ * Search, and if Google blocks it, try once more with the reworded query.
+ * BrightData rejects a repeat of the same query for 15 seconds.
+ */
+async function _serpSearch(query: string, reworded: string): Promise<unknown> {
+  try {
+    return await _serpRequest(googleSearchUrl(query));
+  } catch (err) {
+    if (!(err instanceof SerpTargetError)) throw err;
+    console.warn(LOG_PREFIX, `${err.message}, trying a reworded query`);
+    return _serpRequest(googleSearchUrl(reworded));
+  }
+}
+
 export async function serpFindLinkedInUrl(
   query: string,
 ): Promise<string | null> {
   if (!query || !query.trim()) return null;
 
-  // Build a Google search URL scoped to LinkedIn profiles
-  const searchUrl = `https://www.google.com/search?q=${encodeURIComponent('site:linkedin.com/in ' + query)}&hl=en&gl=us&num=5`;
-
   console.log(LOG_PREFIX, 'SERP LinkedIn search:', query);
   const start = Date.now();
 
   try {
-    const data = await _serpRequest(searchUrl);
+    // Both forms are scoped to LinkedIn profiles.
+    const data = await _serpSearch(`site:linkedin.com/in ${query}`, `${query} site:linkedin.com/in`);
     const elapsed = Date.now() - start;
     const url = extractLinkedInUrl(data);
     console.log(LOG_PREFIX, `SERP LinkedIn search completed in ${elapsed}ms, found: ${url || 'none'}`);
@@ -106,12 +126,11 @@ export async function serpSearchCompanyInfo(
   if (!companyName || !companyName.trim()) return null;
 
   const query = `${companyName} company overview products services founded`;
-  const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}&hl=en&gl=us&num=10`;
 
   console.log(LOG_PREFIX, 'SERP company search:', companyName);
 
   try {
-    const data = await _serpRequest(searchUrl);
+    const data = await _serpSearch(query, `${companyName} company founded headquarters products`);
     return extractCompanyInfo(data, companyName);
   } catch (err) {
     console.warn(LOG_PREFIX, 'SERP company search failed:', (err as Error).message);
