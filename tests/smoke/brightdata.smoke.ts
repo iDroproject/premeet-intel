@@ -3,17 +3,31 @@
 //   BRIGHTDATA_SMOKE=live SMOKE_LINKEDIN_URL=https://www.linkedin.com/in/<you> pnpm test:smoke
 //
 // THESE CALLS ARE BILLED. Without BRIGHTDATA_SMOKE=live everything is skipped.
-//   live  2 SERP requests + at most 3 Search records
+//   live  2 SERP requests + at most 3 Search records (a blocked search is retried once; blocked ones are not billed)
 //   full  also one Dataset Filter record and one Deep Lookup (slower, dearer)
 //
 // Reads BRIGHTDATA_API_KEY from the environment or .env. Prints which fields came back, never contact values.
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { searchDataset, SEARCH_DATASETS } from '../../api/_shared/search-dataset';
 import { serpDiscoverCompany } from '../../api/_shared/serp-api';
 import { queryCompany } from '../../api/_shared/dataset-filter';
 import { deepLookup, CONTACT_LOOKUP_SPEC } from '../../api/_shared/deep-lookup';
 import { buildSerpRequestBody, classifyProxyRequest } from '../../api/_shared/brightdata-allowlist';
+import { serpFindLinkedInUrl } from '../../src/background/waterfall-data-fetch/serp-api';
+
+// Runs the extension's own search code, with the proxy's rules applied in place of the deployed proxy.
+vi.mock('../../src/background/waterfall-data-fetch/brightdata-proxy', () => ({
+  proxyFetch: (path: string, method: string, body: { url: string }) => {
+    const decision = classifyProxyRequest(method, path, body);
+    if (!decision.ok) throw new Error(decision.error);
+    return fetch(`https://api.brightdata.com${path}`, {
+      method,
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(buildSerpRequestBody(body.url)),
+    });
+  },
+}));
 
 const mode = process.env.BRIGHTDATA_SMOKE;
 const live = mode === 'live' || mode === 'full';
@@ -49,20 +63,11 @@ describe.skipIf(!live)('BrightData live smoke', () => {
     expect(res.companyLinkedinId).toBeTruthy();
   });
 
-  it('SERP (extension): the request the proxy sends for attendee search', async () => {
-    const url = `https://www.google.com/search?q=${encodeURIComponent(`site:linkedin.com/company ${companyName}`)}&hl=en&gl=us&num=5`;
-    expect(classifyProxyRequest('POST', '/request', { url })).toMatchObject({ ok: true });
-
+  it('SERP (extension): attendee search finds a LinkedIn profile', async () => {
     const start = performance.now();
-    const res = await fetch('https://api.brightdata.com/request', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(buildSerpRequestBody(url)),
-    });
-    const text = await res.text();
-    console.log(`[smoke] serp-extension: HTTP ${res.status} after ${Math.round(performance.now() - start)}ms`);
-    expect(res.status, text.slice(0, 200)).toBe(200);
-    expect(text).toMatch(/linkedin\.com\/company\//i);
+    const url = await serpFindLinkedInUrl(companyName);
+    console.log(`[smoke] serp-extension: ${Math.round(performance.now() - start)}ms, profile found: ${url !== null}`);
+    expect(url).not.toBeNull();
   });
 
   it('Search: company dataset filters on `id`', async () => {

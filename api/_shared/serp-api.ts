@@ -7,6 +7,9 @@
 
 const BRIGHTDATA_BASE = 'https://api.brightdata.com/request';
 
+/** Google blocked the search (BrightData reports it inside an HTTP 200). Not billed. */
+const TARGET_ERROR = 'SERP target HTTP';
+
 export interface SerpResult {
   title: string;
   link: string;
@@ -35,9 +38,10 @@ export async function serpDiscoverPerson(
 ): Promise<SerpResponse> {
   const emailDomain = email.split('@')[1] || '';
   const companyPart = company ? `"${company}"` : `"${emailDomain}"`;
-  const query = `("${fullName}" AND "${email}") (site:linkedin.com/in OR site:crunchbase.com OR site:rocketreach.co OR site:zoominfo.com OR site:apollo.io)`;
+  const who = `("${fullName}" AND "${email}")`;
+  const sites = '(site:linkedin.com/in OR site:crunchbase.com OR site:rocketreach.co OR site:zoominfo.com OR site:apollo.io)';
 
-  return serpQuery(query, apiKey);
+  return serpSearch(`${who} ${sites}`, `${sites} ${who}`, apiKey);
 }
 
 /**
@@ -47,8 +51,23 @@ export async function serpDiscoverCompany(
   companyName: string,
   apiKey: string,
 ): Promise<SerpResponse> {
-  const query = `${companyName} site:linkedin.com/company`;
-  return serpQuery(query, apiKey);
+  return serpSearch(
+    `${companyName} site:linkedin.com/company`,
+    `site:linkedin.com/company ${companyName}`,
+    apiKey,
+  );
+}
+
+/**
+ * Search, and if Google blocks it, try once more with the reworded query.
+ * BrightData rejects a repeat of the same query for 15 seconds.
+ */
+async function serpSearch(query: string, reworded: string, apiKey: string): Promise<SerpResponse> {
+  const first = await serpQuery(query, apiKey);
+  if (!first.error?.startsWith(TARGET_ERROR)) return first;
+  console.warn(`[serp] ${first.error}, trying a reworded query`);
+  const second = await serpQuery(reworded, apiKey);
+  return { ...second, latencyMs: first.latencyMs + second.latencyMs };
 }
 
 async function serpQuery(query: string, apiKey: string): Promise<SerpResponse> {
@@ -84,6 +103,18 @@ async function serpQuery(query: string, apiKey: string): Promise<SerpResponse> {
 
     // SERP returns { status_code, headers, body } where body is a JSON string
     const wrapper = await resp.json();
+    if (typeof wrapper.status_code === 'number' && wrapper.status_code >= 400) {
+      const code = wrapper.headers?.['x-brd-error-code'] ?? 'unknown';
+      return {
+        results: [],
+        linkedinUrl: null,
+        linkedinId: null,
+        companyLinkedinUrl: null,
+        companyLinkedinId: null,
+        latencyMs: elapsed(start),
+        error: `${TARGET_ERROR} ${wrapper.status_code} (${code})`,
+      };
+    }
     const body = typeof wrapper.body === 'string' ? JSON.parse(wrapper.body) : wrapper.body || wrapper;
     const organic: Array<Record<string, unknown>> = body.organic || [];
 
