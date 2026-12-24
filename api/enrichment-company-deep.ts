@@ -13,11 +13,11 @@
 
 export const config = { runtime: 'edge' };
 
-import { corsHeadersFor, corsResponse } from './_shared/cors';
-import { requireAuth } from './_shared/auth-middleware';
-import { sql } from './_shared/db';
-import { queryCompany } from './_shared/dataset-filter';
-import { reserveCredits, rolloverIfNeeded } from './_shared/credits';
+import { corsHeadersFor, corsResponse } from './_shared/cors.js';
+import { requireAuth } from './_shared/auth-middleware.js';
+import { sql } from './_shared/db.js';
+import { queryCompany } from './_shared/dataset-filter.js';
+import { reserveCredits, rolloverIfNeeded } from './_shared/credits.js';
 
 const CACHE_TTL_DAYS = 30;
 const BRIGHTDATA_SCRAPE_URL = 'https://api.brightdata.com/datasets/v3/scrape';

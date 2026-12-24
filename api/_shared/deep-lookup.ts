@@ -2,7 +2,7 @@
 // Wraps BrightData's Deep Lookup trigger_enrichment endpoint.
 // Async: trigger → poll status → download results.
 
-import { fetchWithRetry } from './fetch-retry';
+import { fetchWithRetry } from './fetch-retry.js';
 
 const BASE_URL = 'https://api.brightdata.com/datasets/deep_lookup/v1';
 const POLL_INTERVAL_MS = 3000;

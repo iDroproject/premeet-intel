@@ -14,8 +14,8 @@
 
 export const config = { runtime: 'edge' };
 
-import { createAccessToken } from './_shared/jwt';
-import { sql } from './_shared/db';
+import { createAccessToken } from './_shared/jwt.js';
+import { sql } from './_shared/db.js';
 
 export default async function handler(req: Request): Promise<Response> {
   const headers = {

@@ -7,9 +7,9 @@
 
 export const config = { runtime: 'edge' };
 
-import { corsHeadersFor, corsResponse } from './_shared/cors';
-import { sql } from './_shared/db';
-import { createAccessToken, createRefreshToken, hashToken } from './_shared/jwt';
+import { corsHeadersFor, corsResponse } from './_shared/cors.js';
+import { sql } from './_shared/db.js';
+import { createAccessToken, createRefreshToken, hashToken } from './_shared/jwt.js';
 
 interface GoogleUserInfo {
   sub: string; // Google user ID

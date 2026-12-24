@@ -13,9 +13,9 @@
 
 export const config = { runtime: 'edge' };
 
-import { corsHeadersFor, corsResponse } from './_shared/cors';
-import { requireAuth, type AuthContext } from './_shared/auth-middleware';
-import { sql } from './_shared/db';
+import { corsHeadersFor, corsResponse } from './_shared/cors.js';
+import { requireAuth, type AuthContext } from './_shared/auth-middleware.js';
+import { sql } from './_shared/db.js';
 
 type Cors = Record<string, string>;
 

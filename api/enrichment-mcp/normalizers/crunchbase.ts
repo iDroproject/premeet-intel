@@ -1,7 +1,7 @@
 // PreMeet — Crunchbase MCP Response Normalizer
 // Maps BrightData web_data_crunchbase_company response → CompanyIntel fields
 
-import type { CompanyIntel } from '../types';
+import type { CompanyIntel } from '../types.js';
 
 export function normalizeCrunchbase(raw: Record<string, unknown>): Partial<CompanyIntel> {
   // Extract investors array

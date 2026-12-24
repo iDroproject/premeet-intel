@@ -13,12 +13,12 @@
 // runtime, and needs a longer budget than the 25s edge limit.
 export const config = { runtime: 'nodejs', maxDuration: 60 };
 
-import { corsHeadersFor, corsResponse } from '../_shared/cors';
-import { requireAuth } from '../_shared/auth-middleware';
-import { sql } from '../_shared/db';
-import { aggregateCompanyIntel } from './aggregator';
-import { reserveCredits, rolloverIfNeeded } from '../_shared/credits';
-import type { EnrichmentMcpRequest } from './types';
+import { corsHeadersFor, corsResponse } from '../_shared/cors.js';
+import { requireAuth } from '../_shared/auth-middleware.js';
+import { sql } from '../_shared/db.js';
+import { aggregateCompanyIntel } from './aggregator.js';
+import { reserveCredits, rolloverIfNeeded } from '../_shared/credits.js';
+import type { EnrichmentMcpRequest } from './types.js';
 
 function jsonResponse(body: unknown, cors: Record<string, string>, status = 200): Response {
   return new Response(JSON.stringify(body), {

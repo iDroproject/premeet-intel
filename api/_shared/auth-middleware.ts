@@ -2,9 +2,9 @@
 // Extracts and verifies the JWT from the Authorization header,
 // validates the session exists in DB, and returns user context.
 
-import { verifyToken, type PreMeetJwtPayload } from './jwt';
-import { sql } from './db';
-import { getCorsHeaders } from './cors';
+import { verifyToken, type PreMeetJwtPayload } from './jwt.js';
+import { sql } from './db.js';
+import { getCorsHeaders } from './cors.js';
 
 export interface AuthContext {
   userId: string;

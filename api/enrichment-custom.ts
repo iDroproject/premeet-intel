@@ -15,12 +15,12 @@
 // 25s edge limit. maxDuration 60 gives the MCP + Discover fallback layers room.
 export const config = { runtime: 'nodejs', maxDuration: 60 };
 
-import { corsHeadersFor, corsResponse } from './_shared/cors';
-import { requireAuth } from './_shared/auth-middleware';
-import { sql } from './_shared/db';
-import { executeFallbackChain, type FallbackLayer, type EnrichmentLevel } from './_shared/fallback-chain';
-import { callMcpTool } from './_shared/mcp-client';
-import { reserveCredits, rolloverIfNeeded } from './_shared/credits';
+import { corsHeadersFor, corsResponse } from './_shared/cors.js';
+import { requireAuth } from './_shared/auth-middleware.js';
+import { sql } from './_shared/db.js';
+import { executeFallbackChain, type FallbackLayer, type EnrichmentLevel } from './_shared/fallback-chain.js';
+import { callMcpTool } from './_shared/mcp-client.js';
+import { reserveCredits, rolloverIfNeeded } from './_shared/credits.js';
 
 const CACHE_TTL_DAYS = 7;
 const CREDITS_PER_SEARCH = 2;

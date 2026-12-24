@@ -8,7 +8,7 @@
 
 export const config = { runtime: 'edge' };
 
-import { sql } from './_shared/db';
+import { sql } from './_shared/db.js';
 
 export default async function handler(req: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET;

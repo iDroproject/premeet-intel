@@ -5,9 +5,9 @@
 
 export const config = { runtime: 'edge' };
 
-import { corsHeadersFor, corsResponse } from './_shared/cors';
-import { sql } from './_shared/db';
-import { requireAuth } from './_shared/auth-middleware';
+import { corsHeadersFor, corsResponse } from './_shared/cors.js';
+import { sql } from './_shared/db.js';
+import { requireAuth } from './_shared/auth-middleware.js';
 
 export default async function handler(req: Request): Promise<Response> {
   const cors = corsHeadersFor(req);
