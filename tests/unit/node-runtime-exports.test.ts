@@ -29,6 +29,11 @@ describe('Node.js runtime endpoints', () => {
 // './_shared/cors' only with its extension. Without it the function crashes on
 // load. Neither tsc nor vitest notices.
 describe('relative imports in api/', () => {
+  it('declares the package as ES modules, which Vercel needs to load them', () => {
+    const pkg = JSON.parse(readFileSync(join(API_DIR, '../package.json'), 'utf-8'));
+    expect(pkg.type).toBe('module');
+  });
+
   const files = readdirSync(API_DIR, { recursive: true, encoding: 'utf-8' }).filter((f) => f.endsWith('.ts'));
 
   it.each(files)('%s uses .js extensions', (file) => {
