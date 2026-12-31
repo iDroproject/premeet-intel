@@ -281,7 +281,7 @@ function extractAttendees(popup: Element): AttendeeRaw[] {
 
 function extractTitle(popup: Element): string {
   const titleEl =
-    popup.querySelector<HTMLElement>('h1, [data-eventid] h1, .UblTBe, [jsname="r4nke"] .P7O229, [aria-label^="Event:"]');
+    popup.querySelector<HTMLElement>('[role="heading"], h1, [data-eventid] h1, .UblTBe, [jsname="r4nke"] .P7O229, [aria-label^="Event:"]');
   if (titleEl) return titleEl.textContent?.trim() || 'Meeting';
   const label = popup.getAttribute('aria-label') || '';
   if (label && !label.toLowerCase().includes('dialog')) return label.trim();
@@ -290,29 +290,11 @@ function extractTitle(popup: Element): string {
 
 // ─── Popup Detection ──────────────────────────────────────────────────────────
 
-// [data-eventid] is deliberately not a marker: it is on every event block in the
-// grid, whose label names the calendar ("Calendar: ann@example.com"). Treating
-// those as popups looked up calendar owners as soon as Calendar opened.
-const POPUP_SELECTOR = '[role="dialog"], .OcVpRe, .V65ue';
-
-function isEventPopup(node: Node): boolean {
-  if (!(node instanceof Element)) return false;
-  if (node.getAttribute('role') === 'dialog') return true;
-  if (node.matches('[jsname="r4nke"], [jsname="VdSJob"], .VdSJob, [data-view="event-detail"]')) return true;
-  if (node.classList.contains('OcVpRe') || node.classList.contains('V65ue')) return true;
-  return false;
-}
-
-function findPopupAncestor(el: Element): Element | null {
-  let cur: Element | null = el;
-  for (let i = 0; i < 10; i++) {
-    if (cur === null) break;
-    const checked: Element = cur;
-    if (isEventPopup(checked)) return checked;
-    cur = checked.parentElement;
-  }
-  return null;
-}
+// Google Calendar's event popup. Its dialog wrapper is reused from one event to
+// the next, while this element is new each time. Nothing broader is safe: event
+// blocks in the grid and calendars in the sidebar also show their owner's email,
+// and every match starts paid lookups.
+const POPUP_SELECTOR = '#xDetDlg';
 
 // ─── Message Sending ─────────────────────────────────────────────────────────
 
@@ -425,24 +407,15 @@ function handleMutations(mutations: MutationRecord[]): void {
     Array.from(addedNodes).forEach((node) => {
       if (!(node instanceof Element)) return;
       const el = node as Element;
-      if (isEventPopup(el)) { candidates.add(el); return; }
       el.querySelectorAll<Element>(POPUP_SELECTOR).forEach((p: Element) => candidates.add(p));
-      const ancestor = findPopupAncestor(el);
-      if (ancestor) candidates.add(ancestor);
+      const popup = el.closest(POPUP_SELECTOR);
+      if (popup) candidates.add(popup);
     });
   }
 
   if (candidates.size === 0) return;
 
-  // Remove descendants that are duplicates of an ancestor in the set
-  const deduped = [...candidates].filter((el) => {
-    for (const other of candidates) {
-      if (other !== el && other.contains(el)) return false;
-    }
-    return true;
-  });
-
-  requestAnimationFrame(() => deduped.forEach(processPopup));
+  requestAnimationFrame(() => candidates.forEach(processPopup));
 }
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
